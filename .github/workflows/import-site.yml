@@ -1,0 +1,117 @@
+name: Import published website assets
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/import-site.yml']
+permissions:
+  contents: write
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Restore approved public website files
+        shell: bash
+        run: |
+          set -euo pipefail
+          if test -e docs/index.html; then echo 'Website already imported'; exit 0; fi
+          python - <<'PY'
+          from concurrent.futures import ThreadPoolExecutor
+          from pathlib import Path
+          import hashlib, subprocess
+          base = 'https://sangwon-lee-portfolio.majesticcupcake256.chatgpt.site/'
+          root = Path('docs')
+          names = '''
+          media/Sang-Won-Lee-CV.pdf
+          media/electrochemistry-temperature-schematic.png
+          media/logos/capital-defense-command.jpg
+          media/logos/ewoo.png
+          media/logos/fraunhofer-ise.svg
+          media/logos/korea-university.png
+          media/logos/slac.gif
+          media/logos/stanford.png
+          media/logos/sunmoon-emblem.png
+          media/mapping.jpg
+          media/outreach-collage-preview.webp
+          media/outreach-collage.png
+          media/paper-figures/06-figure-1.png
+          media/paper-figures/07-figure-1.png
+          media/paper-figures/08-toc.png
+          media/paper-figures/09-figure-1.png
+          media/paper-figures/10-figure-1.png
+          media/paper-figures/11-figure-1.png
+          media/paper-figures/12-toc.png
+          media/paper-figures/13-figure-1.png
+          media/paper-figures/14-figure-1.png
+          media/portrait-official.jpg
+          media/research-overview.png
+          media/robotics/digital-twin.jpg
+          media/robotics/digital-twin.mp4
+          media/robotics/dual-arm-assembly.jpg
+          media/robotics/dual-arm-assembly.mp4
+          media/robotics/dual-arm-pick.jpg
+          media/robotics/dual-arm-pick.mp4
+          media/robotics/lab-digital-twin.jpg
+          media/robotics/lab-digital-twin.mp4
+          media/robotics/play-korean-with-me.jpg
+          media/robotics/play-korean-with-me.mp4
+          media/robotics/simulation.jpg
+          media/robotics/simulation.mp4
+          media/robotics/single-arm-pick.jpg
+          media/robotics/single-arm-pick.mp4
+          media/robotics/teleop-electrolyzer.jpg
+          media/robotics/teleop-electrolyzer.mp4
+          media/robotics/teleop-mea.jpg
+          media/robotics/teleop-mea.mp4
+          media/robotics/yolo-segmentation.jpg
+          media/robotics/yolo-segmentation.mp4
+          media/solar-cell-photo.png
+          media/studio/chair.jpg
+          media/studio/interior.jpg
+          media/studio/module-cross-section.jpg
+          media/studio/module-render.jpg
+          media/studio/silicon-ribbon.jpg
+          media/studio/tandem-render.jpg
+          media/studio/texture.jpg
+          papers/06-10.1016-j.xcrp.2025.102893.pdf.part1
+          papers/06-10.1016-j.xcrp.2025.102893.pdf.part2
+          papers/11-10.1038-s42004-020-0283-4.pdf
+          papers/14-10.1038-srep38150.pdf
+          papers/38-10.1016-j.xcrp.2024.102013.pdf
+          papers/40-10.1021-acsami.4c01864.pdf
+          papers/41-10.1016-j.solener.2024.112548.pdf
+          papers/46-10.1021-acsaem.1c02796.pdf
+          papers/47-10.3390-en15030870.pdf
+          papers/49-10.3390-en14113108.pdf
+          papers/52-10.3390-su11143784.pdf
+          papers/56-10.1038-s41598-017-00866-6.pdf
+          papers/59-10.21218-CPR.2016.4.2.068.pdf
+          site.js
+          style.css
+          '''.split()
+          assert len(names) == 66 and len(set(names)) == 66
+          def fetch(name):
+              path = root / name
+              path.parent.mkdir(parents=True, exist_ok=True)
+              subprocess.run(['curl','--fail','--location','--silent','--show-error','--retry','3','--max-time','180','--output',str(path),base+name], check=True)
+              digest = hashlib.sha256(path.read_bytes()).hexdigest()
+              print(name, digest, flush=True)
+              return name, digest
+          with ThreadPoolExecutor(max_workers=4) as pool:
+              records = sorted(pool.map(fetch,names))
+          checksum = hashlib.sha256(''.join(f'{n} {h}\n' for n,h in records).encode()).hexdigest()
+          assert checksum == 'c2649bd49dd3c2ef652710ef9bbc529801edfbf6b92cc48cf9bf2280a4d856ef', checksum
+          (root / '.nojekyll').touch()
+          (root / 'robots.txt').write_text('User-agent: *\nAllow: /\nSitemap: https://sangwonlee-research.github.io/sitemap.xml\n')
+          pages = ['', 'research.html','publications.html','cv.html','outreach.html','outside-research.html']
+          (root / 'sitemap.xml').write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'+''.join(f'<url><loc>https://sangwonlee-research.github.io/{p}</loc></url>\n' for p in pages)+'</urlset>\n')
+          PY
+          python build.py
+          test -s docs/index.html
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add docs
+          git commit -m 'Import verified public website assets'
+          git push origin HEAD:main
