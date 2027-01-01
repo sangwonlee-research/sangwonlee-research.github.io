@@ -1,0 +1,55 @@
+name: Refine personal photo presentation
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/refresh-outside-photos.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Add representative photos and unify widths
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          p=Path('build.py');s=p.read_text()
+          if 'class="home-outside-media"' not in s:
+              old='<p style="margin-top:13px"><a class="texlink" href="outside-research.html">Outside Research</a></p></div></section>'
+              photos='<div class="home-outside-media"><figure><a href="outside-research.html#studio"><img src="media/studio/chair.jpg" alt="Original chair render in Blender" loading="lazy"></a><figcaption>Chair render</figcaption></figure><figure><a href="outside-research.html#music-sports"><img src="media/football.webp" alt="Playing football" loading="lazy" width="960" height="1280"></a><figcaption>Football</figcaption></figure></div>'
+              assert s.count(old)==1
+              s=s.replace(old,photos+old)
+              assert 'style.css?v=26' in s
+              s=s.replace('style.css?v=26','style.css?v=27')
+              p.write_text(s)
+          c=Path('docs/style.css');t=c.read_text()
+          if '/* Personal activity photo width */' not in t:
+              t+='''
+          /* Personal activity photo width */
+          .personal-activity-photo img{display:block;width:100%;height:auto;max-height:none;object-fit:contain}
+          .home-outside-media{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;max-width:760px;margin:18px 0 8px}
+          .home-outside-media figure{margin:0;min-width:0}
+          .home-outside-media a{display:block;background:#f5f5f5}
+          .home-outside-media img{display:block;width:100%;height:280px;object-fit:contain}
+          .home-outside-media figcaption{font-size:.86rem;color:var(--muted);margin-top:6px}
+          @media(max-width:600px){.home-outside-media{gap:12px}.home-outside-media img{height:180px}}
+          '''
+              c.write_text(t)
+          PY
+          python build.py
+          python - <<'PY'
+          from pathlib import Path
+          h=Path('docs/index.html').read_text();o=Path('docs/outside-research.html').read_text()
+          assert 'class="home-outside-media"' in h and 'media/studio/chair.jpg' in h and 'media/football.webp' in h
+          assert 'style.css?v=27' in h and 'style.css?v=27' in o and 'media/book-club.webp' in o
+          assert 'Myles A. Steiner' in h and 'Green and affordable energy' in h and 'media/li-n2r-setup.webp' in h
+          assert '/* Match image and copy heights */' in Path('docs/style.css').read_text()
+          PY
+          git add build.py docs/style.css docs/*.html
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Unify personal activity photo widths and add Home previews'
+          git push origin HEAD:main
