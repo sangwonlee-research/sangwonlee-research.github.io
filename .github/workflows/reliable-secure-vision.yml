@@ -1,0 +1,37 @@
+name: Link electrocatalysis to energy reliability and security
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/reliable-secure-vision.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Connect postdoctoral electrocatalysis to reliable and secure energy
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          p=Path('build.py'); s=p.read_text()
+          old='Postdoctoral work in electrochemistry (EC) focuses on converting renewable electricity into chemical bonds, while artificial intelligence (AI) and robotics offer new tools to explore reaction environments and accelerate solar fuel (SF) development.'
+          new='To make renewable energy reliable and secure, my postdoctoral research in electrochemistry (EC) focuses on the electrocatalytic conversion of renewable electricity into storable chemicals and fuels. Artificial intelligence (AI) and robotics now offer new tools to explore reaction environments and accelerate solar fuel (SF) development.'
+          if new not in s:
+              assert s.count(old)==1
+              p.write_text(s.replace(old,new))
+          PY
+          python build.py
+          python - <<'PY'
+          from pathlib import Path
+          s=Path('docs/index.html').read_text().split('<p class="vision-copy">',1)[1].split('</p>',1)[0]
+          assert 'renewable energy both green and affordable' in s
+          assert 'To make renewable energy reliable and secure' in s and 'electrocatalytic conversion' in s
+          PY
+          git add build.py docs/index.html
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Connect postdoctoral electrocatalysis to reliable and secure renewable energy'
+          git push origin HEAD:main
