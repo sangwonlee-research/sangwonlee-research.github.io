@@ -382,3 +382,9 @@ h1,h2{font-weight:600;line-height:1.24}h3{font-weight:600}
 #play-korean .player-controls .video-speed{min-width:0;padding:5px 2px;font-size:.8rem}
 #play-korean .player-controls .video-elapsed,#play-korean .player-controls .video-total{font-size:.75rem}
 #play-korean .player-controls .video-toggle,#play-korean .player-controls .video-fullscreen{min-width:29px;height:30px}
+
+/* Readable full-row media in Outside Research. */
+.outside-wide-video{display:block;width:100%;margin:14px 0 0;min-width:0}
+.outside-wide-video iframe,.outside-wide-video video{display:block;width:100%;height:auto;border:0;background:#161b1d}
+.outside-wide-video iframe{aspect-ratio:16/9}
+#play-korean-video{aspect-ratio:1348/986;object-fit:contain}

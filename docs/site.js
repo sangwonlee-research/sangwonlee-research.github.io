@@ -209,3 +209,34 @@ document.querySelectorAll('button[data-pdf-parts]').forEach(button=>{
   });
   if(choice==='accepted')start();
 })();
+
+// Autoplay outside-research media muted; native controls remain available.
+(()=>{
+  const clip=document.getElementById('play-korean-video');
+  if(clip){
+    clip.defaultMuted=true;clip.muted=true;
+    let started=false;
+    clip.addEventListener('playing',()=>{started=true;});
+    if('IntersectionObserver' in window){
+      const observer=new IntersectionObserver(entries=>{
+        if(entries.some(e=>e.isIntersecting)){
+          observer.disconnect();
+          if(!started&&clip.paused&&clip.currentTime===0){clip.muted=true;clip.play().catch(()=>{});}
+        }
+      },{threshold:0.25});
+      observer.observe(clip);
+    }
+  }
+  const frame=document.getElementById('sandhill-youtube');
+  if(!frame)return;
+  const ready=()=>{
+    if(window.YT&&YT.Player){
+      new YT.Player(frame.id,{events:{onReady:e=>{e.target.mute();e.target.playVideo();}}});
+    }
+  };
+  if(window.YT&&YT.Player)ready();
+  else{
+    window.onYouTubeIframeAPIReady=ready;
+    const api=document.createElement('script');api.src='https://www.youtube.com/iframe_api';api.async=true;document.head.appendChild(api);
+  }
+})();
