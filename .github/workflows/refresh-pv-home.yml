@@ -1,0 +1,47 @@
+name: Improve photovoltaic home highlight
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/refresh-pv-home.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Refine homepage photovoltaic highlight
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          p=Path('build.py');s=p.read_text()
+          old='<h3>Renewable electricity</h3><p>Perovskite/silicon tandem solar cells and AI-assisted photovoltaic research.</p>'
+          new='<h3>Green and affordable energy</h3><p>Research on high-efficiency perovskite/silicon tandem solar cells and AI-assisted photovoltaics aimed to make renewable electricity both green and affordable.</p>'
+          if old in s:
+              assert s.count(old)==1
+              s=s.replace(old,new)
+              strip='<div class="research-connection"><span>Photovoltaics</span><span class="connection-rule"></span><span>Renewable chemicals &amp; fuels</span><span class="connection-rule"></span><span>AI-driven research</span></div>'
+              assert s.count(strip)==1;s=s.replace(strip,'')
+              assert 'media/temperature-setup.webp' in s and 'media/book-club.webp' in s
+              s=s.replace('style.css?v=24','style.css?v=25')
+              p.write_text(s)
+          css=Path('docs/style.css'); t=css.read_text()
+          if '/* Larger PV home photograph */' not in t:
+              t+='\n/* Larger PV home photograph */\n.overview-item.solar-overview{grid-template-columns:minmax(240px,420px) minmax(0,1fr);gap:30px}\n.overview-item.solar-overview .overview-visual{aspect-ratio:auto}\n.overview-item.solar-overview .overview-visual img{width:100%;height:auto;object-fit:contain;display:block}\n@media(max-width:600px){.overview-item.solar-overview{grid-template-columns:1fr;gap:16px}}\n'
+              css.write_text(t)
+          PY
+          python build.py
+          python - <<'PY'
+          from pathlib import Path
+          h=Path('docs/index.html').read_text(); o=Path('docs/outside-research.html').read_text()
+          assert 'Green and affordable energy</h3>' in h and 'class="research-connection"' not in h
+          assert 'style.css?v=25' in h and 'media/book-club.webp' in o and 'media/piano-lesson.mp4' in o
+          assert h.index('id="yolo-segmentation"')<h.index('id="electrochemistry-highlight"')<h.index('id="unassisted-li-n2r-highlight"')
+          PY
+          git add build.py docs/style.css docs/*.html
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Enlarge PV highlight, emphasize green and affordable energy'
+          git push origin HEAD:main
