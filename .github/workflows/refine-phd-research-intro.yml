@@ -1,0 +1,37 @@
+name: Refine homepage doctoral research introduction
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/refine-phd-research-intro.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Emphasize green and affordable energy as the starting point
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          p=Path('build.py'); s=p.read_text()
+          old='My research journey began with solar panels at <a class="texlink" href="https://ewoo-mh.goesn.kr/ewoo-mh/main.do" target="_blank" rel="noopener">Ewoo High School</a>, leading to doctoral research on high-efficiency photovoltaics (PV) and materials.'
+          new='My research journey began with doctoral research on high-efficiency photovoltaics (PV), with the goal of making renewable energy both green and affordable.'
+          if new not in s:
+              assert s.count(old)==1
+              p.write_text(s.replace(old,new))
+          PY
+          python build.py
+          python - <<'PY'
+          from pathlib import Path
+          s=Path('docs/index.html').read_text().split('<p class="vision-copy">',1)[1].split('</p>',1)[0]
+          assert 'doctoral research on high-efficiency photovoltaics' in s and 'renewable energy both green and affordable' in s
+          assert 'Ewoo High School' not in s
+          PY
+          git add build.py docs/index.html
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Begin the homepage research journey with green and affordable photovoltaics'
+          git push origin HEAD:main
