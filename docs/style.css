@@ -350,3 +350,9 @@ h1,h2{font-weight:600;line-height:1.24}h3{font-weight:600}
 .personal-activity-photo img{display:block;width:100%;height:auto;max-height:300px;object-fit:contain}
 .personal-piano-video{display:block;width:100%;max-width:720px;margin-top:15px;aspect-ratio:16/9;object-fit:contain;background:#181818;border-radius:3px}
 @media(max-width:680px){.ec-media-pair,.ec-media-pair.ammonia-pair,.personal-log .with-activity-photo{grid-template-columns:1fr;gap:16px}.ec-media-pair.ammonia-pair figure:last-child img{max-height:420px}.personal-activity-photo img{max-height:none}}
+
+/* Larger PV home photograph */
+.overview-item.solar-overview{grid-template-columns:minmax(240px,420px) minmax(0,1fr);gap:30px}
+.overview-item.solar-overview .overview-visual{aspect-ratio:auto}
+.overview-item.solar-overview .overview-visual img{width:100%;height:auto;object-fit:contain;display:block}
+@media(max-width:600px){.overview-item.solar-overview{grid-template-columns:1fr;gap:16px}}
