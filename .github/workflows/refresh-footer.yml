@@ -1,0 +1,43 @@
+name: Refresh site footer
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/refresh-footer.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  rebuild:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Remove redundant footer links and refresh analytics script version
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          from pathlib import Path
+          p = Path('build.py')
+          s = p.read_text()
+          old = '''<div class="footlinks">{f'<a href="{scholar}">Google Scholar</a>' if name!="Publications" else ""}<a href="{orcid}">ORCID</a><a href="mailto:pvaiec@stanford.edu">Email</a>'''
+          new = '<div class="footlinks"><a href="mailto:pvaiec@stanford.edu">Email</a>'
+          assert s.count(old) == 1 or new in s
+          s = s.replace(old, new).replace('site.js?v=21', 'site.js?v=23')
+          p.write_text(s)
+          PY
+          python build.py
+          python - <<'PY'
+          from pathlib import Path
+          for name in ('index','research','publications','cv','outreach','outside-research'):
+              s = Path('docs',name+'.html').read_text()
+              footer = s.split('<footer',1)[1].split('</footer>',1)[0]
+              assert all(n not in footer for n in ('Google Scholar','Stanford profile','ORCID'))
+              assert 'mailto:pvaiec@stanford.edu' in footer
+              assert 'site.js?v=23' in s
+          PY
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add build.py docs/*.html
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m 'Simplify website footer and refresh analytics script'
+          git push origin HEAD:main
