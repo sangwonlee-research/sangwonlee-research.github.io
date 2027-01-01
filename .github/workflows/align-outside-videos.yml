@@ -1,0 +1,50 @@
+name: Align Outside Research videos
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/align-outside-videos.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  rebuild:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Match personal media columns and enable muted autoplay
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          p = Path('build.py')
+          s = p.read_text(encoding='utf-8')
+          def replace(old, new):
+              global s
+              if new not in s:
+                  assert s.count(old) == 1, old
+                  s = s.replace(old, new)
+          replace('<article id="sandhill-football"><span', '<article id="sandhill-football" class="with-activity-photo"><div><span')
+          replace('members of the community near Palo Alto.</p><iframe', 'members of the community near Palo Alto.</p></div><figure class="personal-activity-photo"><iframe')
+          replace('https://www.youtube-nocookie.com/embed/xwg9-K-5yh4" width="560" height="315" loading="lazy" style="display:block;width:100%;max-width:560px;height:auto;aspect-ratio:16/9;border:0;margin:12px 0 8px"', 'https://www.youtube-nocookie.com/embed/xwg9-K-5yh4?autoplay=1&amp;mute=1&amp;playsinline=1" width="560" height="315" loading="eager" style="display:block;width:100%;height:auto;min-height:200px;aspect-ratio:16/9;border:0"')
+          replace('<p class="light-credit">26 Season 12/12 ·', '<figcaption class="light-credit">26 Season 12/12 ·')
+          replace('>YouTube channel</a></p></article>', '>YouTube channel</a></figcaption></figure></article>')
+          replace('<section class="section separator" id="play-korean"><div class="wrap"><h2>Play Korean With Me</h2><div class="website-demo"><p>', '<section class="section separator" id="play-korean"><div class="wrap personal-history"><div class="history-intro"><h2>Play Korean With Me</h2></div><div class="personal-log website-demo" style="margin:0"><article class="with-activity-photo"><div><p>')
+          replace('>Visit Play Korean With Me</a></p>{video_player("play-korean-with-me","Play Korean With Me website walkthrough",featured=True)}', '>Visit Play Korean With Me</a></p></div><div class="personal-activity-photo">{video_player("play-korean-with-me","Play Korean With Me website walkthrough",featured=True)}')
+          replace('Website walkthrough · Actual site screens · 16 s</p></div></div></section>', 'Website walkthrough · Actual site screens · 16 s</p></div></article></div></div></section>')
+          replace('style.css?v=27', 'style.css?v=28')
+          p.write_text(s, encoding='utf-8')
+          css = Path('docs/style.css')
+          c = css.read_text(encoding='utf-8')
+          extra = '\n/* Compact controls for the activity-sized website walkthrough. */\n#play-korean .player-controls{grid-template-columns:30px 32px minmax(20px,1fr) 32px 48px 31px;gap:4px;padding:6px 4px}\n#play-korean .player-controls .video-speed{min-width:0;padding:5px 2px;font-size:.8rem}\n#play-korean .player-controls .video-elapsed,#play-korean .player-controls .video-total{font-size:.75rem}\n#play-korean .player-controls .video-toggle,#play-korean .player-controls .video-fullscreen{min-width:29px;height:30px}\n'
+          if extra not in c:
+              css.write_text(c+extra,encoding='utf-8')
+          PY
+          python build.py
+          grep -q 'autoplay=1&amp;mute=1&amp;playsinline=1' docs/outside-research.html
+          grep -q 'id="sandhill-football" class="with-activity-photo"' docs/outside-research.html
+          grep -q 'id="play-korean"><div class="wrap personal-history"' docs/outside-research.html
+          git add build.py docs/style.css docs/*.html
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Align outside research videos and start Sandhill match muted'
+          git push origin HEAD:main
