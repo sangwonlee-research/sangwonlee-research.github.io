@@ -1,0 +1,41 @@
+name: Even profile acronym spacing
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/even-profile-spacing.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Distribute the four acronyms evenly between paragraph and email line
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          p=Path('build.py'); s=p.read_text()
+          if 'style.css?v=33' not in s:
+              assert s.count('style.css?v=32')==1
+              p.write_text(s.replace('style.css?v=32','style.css?v=33'))
+          p=Path('docs/style.css'); s=p.read_text()
+          if '/* Evenly distribute the profile identity rows. */' not in s:
+              assert '/* Align the contact line and SF on the same bottom row. */' in s
+              s+='''
+          /* Evenly distribute the profile identity rows. */
+          @media(min-width:601px){
+          .profile-left>.pvai-identity{display:flex;flex-direction:column;grid-column:1;grid-row:2/4;align-self:stretch;justify-content:space-between;gap:0;margin:0;padding:0;border:0}
+          .profile-left .pvai-identity>.pvai-top{display:contents}
+          .profile-left .pvai-identity>.pvai-sf{align-self:stretch}
+          }
+          '''
+              p.write_text(s)
+          PY
+          python build.py
+          git add build.py docs/style.css docs/*.html
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Evenly distribute the four profile acronyms'
+          git push origin HEAD:main
