@@ -1,0 +1,46 @@
+name: Update football club photographs
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/refresh-football-photos.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Add two football team photographs
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import hashlib
+          assert hashlib.sha256(Path('docs/media/fc-mse-team.webp').read_bytes()).hexdigest()=='35fcbae734756f8b012749c8564820255c0701714c05e8766f97363e8e41c557'
+          assert hashlib.sha256(Path('docs/media/graduate-football-team.webp').read_bytes()).hexdigest()=='85b2cda9e9843937f1b66e397d2b1c27baa538672af0efc081ea203961cd8dab'
+          p=Path('build.py');s=p.read_text()
+          if 'media/graduate-football-team.webp' not in s:
+              old='<figure class="personal-activity-photo"><a href="media/football.webp" target="_blank" rel="noopener"><img src="media/football.webp" loading="lazy" alt="Football match with fellow students" width="960" height="1280"></a></figure>'
+              new='<figure class="personal-activity-photo"><a href="media/graduate-football-team.webp" target="_blank" rel="noopener"><img src="media/graduate-football-team.webp" loading="lazy" alt="Korea University Graduate School Football Club team photograph" width="1440" height="810"></a></figure>'
+              assert s.count(old)==1;s=s.replace(old,new)
+              old='<article><span class="tag">2013–2014 · Korea University</span><h3>Football Club of Materials Science and Engineering (FCMSE)</h3><p>Played football with colleagues in my department.</p></article>'
+              new='<article class="with-activity-photo"><div><span class="tag">2013–2014 · Korea University</span><h3>Football Club of Materials Science and Engineering (FC MSE)</h3><p>Played football with colleagues in my department.</p></div><figure class="personal-activity-photo"><a href="media/fc-mse-team.webp" target="_blank" rel="noopener"><img src="media/fc-mse-team.webp" loading="lazy" alt="FC MSE football club team photograph" width="960" height="720"></a></figure></article>'
+              assert s.count(old)==1;s=s.replace(old,new)
+              p.write_text(s)
+          PY
+          python build.py
+          python - <<'PY'
+          from pathlib import Path
+          h=Path('docs/outside-research.html').read_text();home=Path('docs/index.html').read_text()
+          assert h.count('Graduate School Football Club</h3>')==1
+          assert h.index('Graduate School Football Club</h3>')<h.index('media/graduate-football-team.webp')<h.index('The Book Club</h3>')
+          assert h.index('Football Club of Materials Science and Engineering (FC MSE)</h3>')<h.index('media/fc-mse-team.webp')<h.index('Korea University Buddy Assistance (KUBA)</h3>')
+          assert 'class="home-outside-media"' in home and 'media/football.webp' in home
+          assert 'media/military-service.webp' in h and h.index('id="music-sports"')<h.index('id="school-life"')
+          PY
+          git add build.py docs/outside-research.html
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Distinguish FC MSE and Graduate School football clubs with team photographs'
+          git push origin HEAD:main
