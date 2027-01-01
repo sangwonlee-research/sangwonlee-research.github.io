@@ -1,0 +1,58 @@
+name: Refine early education and cycling details
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/refine-cv-and-cycling.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  rebuild:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Simplify the early education timeline and update cycling caption
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          p = Path('build.py')
+          s = p.read_text(encoding='utf-8')
+          def replace(old,new):
+              global s
+              if new not in s:
+                  assert s.count(old)==1, old
+                  s=s.replace(old,new)
+          sun = '<div class="event"><div class="institution-mark"><img src="media/logos/sunmoon-emblem.png" alt="Sun Moon University emblem"></div><div class="journey-event-copy"><span class="tag">2008.03–2012.06</span><h3>Sun Moon University</h3><p>Hybrid engineering studies built the foundation for my later work.</p><p class="journey-detail">First in department (2008, 2009) and College of Engineering (2009).</p></div></div>'
+          if '<h3>Sun Moon University</h3>' in s:
+              assert s.count(sun)==1
+              s=s.replace(sun+'\n','')
+          replace('<span class="tag">2013.03–2015.02</span><h3>Korea University · B.S.', '<span class="tag">2015.02</span><h3>Korea University · B.S.')
+          replace('<b>2013.03–2015.02</b><span>B.S., Korea University</span>', '<b>2015.02</b><span>B.S., Korea University</span>')
+          replace('<span class="tag">2010.04–2012.02</span><h3>Capital Defense Command', '<span class="tag">2012.02</span><h3>Capital Defense Command')
+          replace('<span class="tag">2005.03–2008.02</span><h3>Ewoo High School', '<span class="tag">2008.02</span><h3>Ewoo High School')
+          replace('Transferred to Korea University in 2013 and began focusing on materials for energy technologies.', 'Focused on materials for energy technologies during my undergraduate studies.')
+          cycling = 'In sixth grade, I completed a 22-day nationwide cycling tour of South Korea.'
+          if cycling not in s:
+              previous = ['In sixth grade, I completed a 22-day cycling trip around South Korea.', 'Exploring new places on a bicycle has been part of my life since I was young.']
+              matches=[x for x in previous if x in s]
+              assert len(matches)==1 and s.count(matches[0])==1
+              s=s.replace(matches[0],cycling)
+          p.write_text(s, encoding='utf-8')
+          PY
+          python build.py
+          python - <<'PY'
+          from pathlib import Path
+          cv=Path('docs/cv.html').read_text()
+          assert 'Sun Moon University' not in cv
+          for date,title in [('2015.02','Korea University · B.S.'),('2012.02','Capital Defense Command'),('2008.02','Ewoo High School')]:
+              assert f'<span class="tag">{date}</span><h3>{title}' in cv
+          assert '2015.03–2017.02' in cv and '2017.03–2021.02' in cv
+          assert '<b>2015.02</b><span>B.S., Korea University</span>' in Path('docs/index.html').read_text()
+          assert '22-day nationwide cycling tour of South Korea.' in Path('docs/outside-research.html').read_text()
+          PY
+          git add build.py docs/index.html docs/cv.html docs/outside-research.html
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Simplify early CV timeline and clarify nationwide cycling tour'
+          git push origin HEAD:main
