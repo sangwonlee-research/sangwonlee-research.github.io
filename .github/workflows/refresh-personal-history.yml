@@ -1,0 +1,49 @@
+name: Reorder outside research history
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/refresh-personal-history.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Reorder history and add military service photo
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import hashlib
+          assert hashlib.sha256(Path('docs/media/military-service.webp').read_bytes()).hexdigest()=='3f38fb767c71d1b36913274c542c6314d246c89f91aa820a7203ff93e1a488d6'
+          p=Path('build.py'); s=p.read_text()
+          if 'media/military-service.webp' not in s:
+              school='<div class="wrap personal-history" id="school-life">'
+              music='<section class="section separator" id="music-sports"><div class="wrap personal-history">'
+              end="'''+f'''<section class=\"section separator\" id=\"studio\">"
+              a=s.index(school);b=s.index(music,a);c=s.index(end,b)
+              school_block=s[a:b]; music_block=s[b:c]
+              assert school_block.endswith('</section>\n') and music_block.endswith('</section>\n')
+              s=s[:a]+music_block.replace(music,'<div class="wrap personal-history" id="music-sports">',1)+'<section class="section separator">'+school_block+s[c:]
+              s=s.replace('<a href="#school-life">School &amp; adventures</a><a href="#music-sports">Experience &amp; extracurricular activities</a>','<a href="#music-sports">Experience &amp; extracurricular activities</a><a href="#school-life">School &amp; adventures</a>')
+              old='<article><span class="tag">2010.04–2012.02</span><h3>Military Service</h3><p>Completed my service as a sergeant in the Capital Defense Command, Republic of Korea Army.</p></article>'
+              new='<article class="with-activity-photo"><div><span class="tag">2010.04–2012.02</span><h3>Military Service</h3><p>Completed my service as a sergeant in the Capital Defense Command, Republic of Korea Army.</p></div><figure class="personal-activity-photo"><a href="media/military-service.webp" target="_blank" rel="noopener"><img src="media/military-service.webp" alt="Group photograph during military service" width="1200" height="1600" loading="lazy"></a></figure></article>'
+              assert s.count(old)==1;s=s.replace(old,new)
+              p.write_text(s)
+          PY
+          python build.py
+          python - <<'PY'
+          from pathlib import Path
+          h=Path('docs/outside-research.html').read_text()
+          assert h.index('id="music-sports"')<h.index('id="school-life"')<h.index('id="studio"')
+          assert h.index('Military Service</h3>')<h.index('media/military-service.webp')<h.index('id="school-life"')
+          assert 'media/piano-lesson.mp4' in h and 'media/book-club.webp' in h and 'style.css?v=27' in h
+          assert 'class="home-outside-media"' in Path('docs/index.html').read_text()
+          PY
+          git add build.py docs/outside-research.html
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Move school memories below activities and show military service photo'
+          git push origin HEAD:main
