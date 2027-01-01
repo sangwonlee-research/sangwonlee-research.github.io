@@ -1,0 +1,88 @@
+name: Widen and improve Outside Research video playback
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/widen-outside-videos.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  rebuild:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Produce compatible silent WebM of the existing website demo
+        run: |
+          if test ! -s docs/media/robotics/play-korean-with-me.webm; then
+            ffmpeg -hide_banner -loglevel error -y -i docs/media/robotics/play-korean-with-me.mp4 -an -c:v libvpx-vp9 -crf 24 -b:v 0 -deadline good -cpu-used 4 -pix_fmt yuv420p docs/media/robotics/play-korean-with-me.webm
+          fi
+          test -s docs/media/robotics/play-korean-with-me.webm
+      - name: Give both videos their own row and reliable default playback
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          p=Path('build.py')
+          s=p.read_text(encoding='utf-8')
+          def replace(old,new):
+              global s
+              if new not in s:
+                  assert s.count(old)==1,old
+                  s=s.replace(old,new)
+          replace('<article id="sandhill-football" class="with-activity-photo">','<article id="sandhill-football" class="outside-video-row">')
+          replace('community near Palo Alto.</p></div><figure class="personal-activity-photo"><iframe title=', 'community near Palo Alto.</p></div><figure class="outside-wide-video"><iframe id="sandhill-youtube" title=')
+          replace('xwg9-K-5yh4?autoplay=1&amp;mute=1&amp;playsinline=1"','xwg9-K-5yh4?autoplay=1&amp;mute=1&amp;playsinline=1&amp;enablejsapi=1&amp;origin=https%3A%2F%2Fsangwonlee-research.github.io"')
+          replace('<div class="personal-log website-demo" style="margin:0"><article class="with-activity-photo">','<div class="personal-log website-demo" style="margin:0"><article class="outside-video-row">')
+          replace('<div class="personal-activity-photo">{video_player("play-korean-with-me","Play Korean With Me website walkthrough",featured=True)}','<div class="outside-wide-video"><video id="play-korean-video" autoplay muted loop playsinline controls preload="auto" poster="media/robotics/play-korean-with-me.jpg" aria-label="Play Korean With Me website walkthrough"><source src="media/robotics/play-korean-with-me.webm" type="video/webm"><source src="media/robotics/play-korean-with-me.mp4" type="video/mp4">Your browser cannot play this video.</video>')
+          replace('style.css?v=28','style.css?v=29')
+          replace('site.js?v=23','site.js?v=24')
+          p.write_text(s,encoding='utf-8')
+          css=Path('docs/style.css')
+          c=css.read_text(encoding='utf-8')
+          extra='\n/* Readable full-row media in Outside Research. */\n.outside-wide-video{display:block;width:100%;margin:14px 0 0;min-width:0}\n.outside-wide-video iframe,.outside-wide-video video{display:block;width:100%;height:auto;border:0;background:#161b1d}\n.outside-wide-video iframe{aspect-ratio:16/9}\n#play-korean-video{aspect-ratio:1348/986;object-fit:contain}\n'
+          if extra not in c: css.write_text(c+extra,encoding='utf-8')
+          js=Path('docs/site.js')
+          j=js.read_text(encoding='utf-8')
+          patch="""
+          // Autoplay outside-research media muted; native controls remain available.
+          (()=>{
+            const clip=document.getElementById('play-korean-video');
+            if(clip){
+              clip.defaultMuted=true;clip.muted=true;
+              let started=false;
+              clip.addEventListener('playing',()=>{started=true;});
+              if('IntersectionObserver' in window){
+                const observer=new IntersectionObserver(entries=>{
+                  if(entries.some(e=>e.isIntersecting)){
+                    observer.disconnect();
+                    if(!started&&clip.paused&&clip.currentTime===0){clip.muted=true;clip.play().catch(()=>{});}
+                  }
+                },{threshold:0.25});
+                observer.observe(clip);
+              }
+            }
+            const frame=document.getElementById('sandhill-youtube');
+            if(!frame)return;
+            const ready=()=>{
+              if(window.YT&&YT.Player){
+                new YT.Player(frame.id,{events:{onReady:e=>{e.target.mute();e.target.playVideo();}}});
+              }
+            };
+            if(window.YT&&YT.Player)ready();
+            else{
+              window.onYouTubeIframeAPIReady=ready;
+              const api=document.createElement('script');api.src='https://www.youtube.com/iframe_api';api.async=true;document.head.appendChild(api);
+            }
+          })();
+          """
+          if patch not in j: js.write_text(j+patch,encoding='utf-8')
+          PY
+          python build.py
+          node --check docs/site.js
+          grep -q 'id="sandhill-football" class="outside-video-row"' docs/outside-research.html
+          grep -q 'id="play-korean-video" autoplay muted loop playsinline controls' docs/outside-research.html
+          git add build.py docs/style.css docs/site.js docs/*.html docs/media/robotics/play-korean-with-me.webm
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Enlarge both personal videos and improve muted autoplay compatibility'
+          git push origin HEAD:main
