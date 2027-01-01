@@ -1,0 +1,84 @@
+name: Align profile contact and social links
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/align-contact-and-social.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Align profile and relocate links
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import re
+          p=Path('build.py')
+          s=p.read_text()
+          if 'style.css?v=32' not in s:
+              assert s.count('style.css?v=31')==1
+              s=s.replace('style.css?v=31','style.css?v=32')
+              m=re.search(r'(<aside class="profile-timeline">)(<div class="social-icons" aria-label="Social profiles">.*?</div>)(<h2>)',s)
+              assert m
+              social=m.group(2)
+              s=s[:m.start()]+m.group(1)+m.group(3)+s[m.end():]
+              old='<span>Personal <a href="mailto:pvaiecsf@gmail.com">pvaiecsf@gmail.com</a></span></div>'
+              assert s.count(old)==1
+              s=s.replace(old,old[:-6]+social+'</div>')
+              old='<div class="pvai-identity" aria-label="PV AI EC SF"><div><strong>PV</strong>'
+              assert s.count(old)==1
+              s=s.replace(old,'<div class="pvai-identity" aria-label="PV AI EC SF"><div class="pvai-top"><div><strong>PV</strong>')
+              old='<span>Electrochemistry</span></div><div><strong>SF</strong>'
+              assert s.count(old)==1
+              s=s.replace(old,'<span>Electrochemistry</span></div></div><div class="pvai-sf"><strong>SF</strong>')
+              p.write_text(s)
+          p=Path('docs/style.css')
+          s=p.read_text()
+          marker='/* Align the contact line and SF on the same bottom row. */'
+          if marker not in s:
+              start=s.index('/* Align the four research identity rows')
+              assert s[start:].rstrip().endswith('margin-top:18px}}')
+              s=s[:start]+'''
+          /* Align the contact line and SF on the same bottom row. */
+          .contact-email{display:flex;align-items:center;flex-wrap:wrap;gap:5px 12px;margin:10px 0 0;line-height:26px}
+          .contact-email>span{margin:0;line-height:26px;min-width:0}
+          .contact-email .social-icons{display:flex;align-items:center;justify-content:flex-start;gap:5px;margin:0;flex-shrink:0}
+          .contact-email .social-icon{width:26px;height:26px;border-radius:4px;text-decoration:none}
+          .contact-email .social-icon svg{width:17px;height:17px}
+          .profile-left .pvai-identity>.pvai-top{display:contents}
+          @media(min-width:601px){
+          .profile-layout{grid-template-rows:auto auto auto;row-gap:0}
+          .profile-left,.profile-main,.profile-left>.pvai-identity{display:contents}
+          .profile-left>.profile-photo{grid-column:1;grid-row:1;margin:6px 0 10px;align-self:start}
+          .profile-main>.profile-heading{grid-column:2;grid-row:1;align-self:stretch;display:flex;flex-direction:column;min-width:0}
+          .profile-heading>.vision-title{margin-top:auto;margin-bottom:8px}
+          .profile-left .pvai-identity>.pvai-top{grid-column:1;grid-row:2;display:flex;flex-direction:column;justify-content:space-between;align-items:stretch;gap:4px;padding-bottom:8px}
+          .profile-left .pvai-identity>.pvai-sf{grid-column:1;grid-row:3;align-self:end;min-height:26px}
+          .profile-left .pvai-identity>.pvai-sf strong,.profile-left .pvai-identity>.pvai-sf span{line-height:26px}
+          .profile-main>.vision-copy{grid-column:2;grid-row:2;align-self:start;margin:0;min-width:0}
+          .profile-main>.contact-email{grid-column:2;grid-row:3;align-self:end;margin:10px 0 0}
+          .profile-timeline{grid-column:3;grid-row:1/4}
+          }
+          @media(min-width:601px) and (max-width:860px){.profile-timeline{grid-column:1/-1;grid-row:4;margin-top:18px}}
+          @media(max-width:600px){.contact-email{gap:4px 10px;line-height:1.4}.contact-email>span{line-height:1.4;overflow-wrap:anywhere}.contact-email .social-icons{margin-top:4px}}
+          '''
+              p.write_text(s)
+          PY
+          python build.py
+          python - <<'PY'
+          from pathlib import Path
+          s=Path('docs/index.html').read_text()
+          assert 'style.css?v=32' in s and 'class="pvai-sf"' in s
+          contact=s.split('<div class="contact-email">',1)[1].split('<aside class="profile-timeline">',1)[0]
+          assert all('aria-label="'+name+'"' in contact for name in ('LinkedIn','Google Scholar','Instagram'))
+          assert s.count('class="social-icons"')==1
+          PY
+          git add build.py docs/style.css docs/*.html
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Align SF with contact row and move social links next to emails'
+          git push origin HEAD:main
