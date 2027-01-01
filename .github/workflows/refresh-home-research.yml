@@ -1,0 +1,63 @@
+name: Refresh home and research sections
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/refresh-home-research.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply requested website edits
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import hashlib
+          p=Path('build.py')
+          s=p.read_text()
+          assert hashlib.sha256(Path('docs/media/unassisted-li-n2r.webp').read_bytes()).hexdigest() == 'ea5b6f3e376ca54c84fb4f5a04a741ca7ce80277e37a365f53bd87f0379aac3d'
+          if 'id="unassisted-li-n2r-highlight"' not in s:
+              lines=s.splitlines(keepends=True)
+              ec=next(x for x in lines if 'id="electrochemistry-highlight"' in x)
+              yolo=next(x for x in lines if 'id="yolo-segmentation"' in x)
+              fig='<figure class="ec-highlight-figure"><a href="media/unassisted-li-n2r.webp" target="_blank" rel="noopener"><img src="media/unassisted-li-n2r.webp" alt="Schematic of light-driven lithium-mediated nitrogen reduction to ammonia using an integrated photovoltaic device" width="1951" height="1082" loading="lazy"></a><figcaption>Conceptual schematic of unassisted lithium-mediated nitrogen reduction to ammonia.</figcaption></figure>'
+              li='<article class="overview-item video-overview ec-figure-highlight" id="unassisted-li-n2r-highlight"><div class="overview-copy"><span class="overview-label">EC · Electrochemistry</span><h3>Unassisted Li-mediated N₂ reduction</h3><p>Integrating photovoltaics with lithium-mediated nitrogen reduction to drive ammonia synthesis with light, without an externally applied electrical bias.</p><a href="research.html#unassisted-li-n2r" class="texlink">Explore solar-to-ammonia research</a></div>'+fig+'</article>\n'
+              assert s.count(ec+yolo)==1
+              s=s.replace(ec+yolo,yolo+ec+li)
+              old='<div class="wrap twocol"><div><h2>About me</h2>'
+              assert s.count(old)==1
+              s=s.replace(old,'<div class="wrap"><div><h2>About me</h2>')
+              old='<div><h2>Teaching &amp; outreach</h2><ul class="profile-highlights"><li>8 mentorship experiences</li><li>9 teaching experiences</li><li>20 leadership, outreach and service activities</li></ul><p><a href="outreach.html" class="texlink">Outreach timeline</a></p></div></div></section>'
+              new='</div></section>\n<section class="section separator" id="outreach-teaching"><div class="wrap"><div class="headrow"><h2>Outreach &amp; Teaching</h2><a class="texlink" href="outreach.html">Outreach timeline</a></div><figure class="outreach-photo"><a href="outreach.html"><img src="media/outreach-collage-preview.webp" width="2200" height="960" alt="Photos from outreach, mentoring, teaching and community service" loading="lazy"></a></figure><div class="outreach-summary"><div><b>8</b><span>Mentorship experiences</span></div><div><b>9</b><span>Teaching experiences</span></div><div><b>20</b><span>Outreach and service activities</span></div></div></div></section>'
+              assert s.count(old)==1
+              s=s.replace(old,new)
+              old='<a class="texlink" href="outside-research.html">More about me</a> · <a class="texlink" href="outside-research.html#studio">Studio gallery and digital projects</a>'
+              assert s.count(old)==1
+              s=s.replace(old,'<a class="texlink" href="outside-research.html">Outside Research</a>')
+              old='<div class="research-project full"><div><h3>Renewable solar-to-ammonia synthesis</h3><p>This research integrates photovoltaics and electrochemistry for lithium-mediated nitrogen reduction to ammonia, examining solar-driven devices, interfacial processes and stability. Ammonia is a potential energy carrier and chemical feedstock that links renewable electricity to molecular energy storage.</p>{research_refs(1,27)}</div></div>'
+              new='<div class="research-project full ec-figure-project" id="unassisted-li-n2r"><div><h3>Unassisted Li-mediated N₂ reduction</h3><p>This research integrates photovoltaics and electrochemistry for light-driven lithium-mediated nitrogen reduction to ammonia without an externally applied electrical bias. It examines solar-driven devices, interfacial processes and stability. Ammonia is a potential energy carrier and chemical feedstock that links renewable electricity to molecular energy storage.</p>{research_refs(1,27)}</div>'+fig+'</div>'
+              assert s.count(old)==1
+              s=s.replace(old,new)
+              s=s.replace('head("","Outreach, mentorship &amp; service","Longstanding outreach activities, organized by year.")','head("","Outreach &amp; Teaching","Mentorship, teaching and community service, organized by year.")')
+              p.write_text(s)
+          PY
+          python build.py
+          python - <<'PY'
+          from pathlib import Path
+          p=Path('docs/index.html').read_text()
+          assert p.index('id="yolo-segmentation"') < p.index('id="electrochemistry-highlight"') < p.index('id="unassisted-li-n2r-highlight"')
+          assert p.count('id="outreach-teaching"')==1 and 'Teaching &amp; outreach</h2>' not in p
+          assert 'outreach-collage-preview.webp' in p and '>Outside Research</a></p>' in p and 'More about me' not in p
+          r=Path('docs/research.html').read_text()
+          assert 'id="unassisted-li-n2r"' in r and 'media/unassisted-li-n2r.webp' in r
+          assert 'site.js?v=23' in p and 'Outreach &amp; Teaching' in Path('docs/outreach.html').read_text()
+          PY
+          git add build.py docs/index.html docs/outreach.html docs/research.html
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Organize outreach and research highlights; add solar ammonia schematic'
+          git push origin HEAD:main
