@@ -1,0 +1,49 @@
+name: Add school club and cycling memories
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/refresh-school-memories.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Add school activity photographs and cycling memories
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import hashlib
+          assets={'samulnori-original.webp':'5e8abdb5242f80afbdfdf38b965c50ed4479e38f12fdd52b2e03cecaa539b304','theater-original.webp':'907c55a55963f47d1b4ce57c7cdd4b8ad6c19d91315ea4b96b55f553ee7201cf','samulnori-restored.webp':'e1ab7ab8f4d20814a99bd82def5fb40b5fbe5d52f216d5775a28c4c7d29b51e3','theater-restored.webp':'062022511246a8fa834afa674c439f6e29eeabd206c9276ab1261f38b6692c8d','cycling-childhood-group.webp':'71d0cce48ea3ca3ecf0f63f4439c959ce2cc31d4e3c42031486638317187ba9b','cycling-childhood-portrait.webp':'fae459cb6f42ea74f8498339d1745efbff600ebc7bd195224d382fecc4693247'}
+          for name,digest in assets.items(): assert hashlib.sha256((Path('docs/media')/name).read_bytes()).hexdigest()==digest,name
+          p=Path('build.py');s=p.read_text()
+          if 'media/samulnori-restored.webp' not in s and 'Samulnori Club (Akyeon)' not in s:
+              old='<article><span class="tag">2005–2007 · <a class="texlink" href="https://ewoo-mh.goesn.kr/ewoo-mh/main.do" target="_blank" rel="noopener">Ewoo High School</a></span><h3>Clubs and student council</h3><ul class="personal-list"><li>Samulnori Club (traditional Korean percussion)</li><li>Theater Club</li><li>Student Council</li></ul></article>'
+              tag='<span class="tag">2005–2007 · <a class="texlink" href="https://ewoo-mh.goesn.kr/ewoo-mh/main.do" target="_blank" rel="noopener">Ewoo High School</a></span>'
+              def club(title,description,base,w,h):
+                  return '<article class="with-activity-photo"><div>'+tag+'<h3>'+title+'</h3><p>'+description+'</p></div><figure class="personal-activity-photo"><a href="media/'+base+'-restored.webp" target="_blank" rel="noopener"><img src="media/'+base+'-restored.webp" width="'+str(w)+'" height="'+str(h)+'" alt="'+title+' archival photo, AI-assisted restoration" loading="lazy"></a><figcaption class="light-credit">AI-assisted restoration · <a class="texlink" href="media/'+base+'-original.webp" target="_blank" rel="noopener">Original photograph</a></figcaption></figure></article>'
+              new=club('Samulnori Club (Akyeon)','Traditional Korean percussion club.','samulnori',1087,1447)+club('Theater Club (Momullim)','School theater club and group performances.','theater',1448,1086)+'<article>'+tag+'<h3>Student Council</h3></article>'
+              assert s.count(old)==1;s=s.replace(old,new)
+              p.write_text(s)
+          if 'media/cycling-childhood-portrait.webp' not in s:
+              old='<article><span class="tag">Growing up</span><h3>Cycling trips</h3><p>Exploring new places on a bicycle has been part of my life since I was young.</p></article>'
+              new='<article class="with-activity-photo"><div><span class="tag">Growing up</span><h3>Cycling trips</h3><p>Exploring new places on a bicycle has been part of my life since I was young.</p></div><div><figure class="personal-activity-photo"><a href="media/cycling-childhood-portrait.webp" target="_blank" rel="noopener"><img src="media/cycling-childhood-portrait.webp" alt="Childhood cycling portrait" width="1098" height="1588" loading="lazy"></a></figure><figure class="personal-activity-photo" style="margin-top:12px"><a href="media/cycling-childhood-group.webp" target="_blank" rel="noopener"><img src="media/cycling-childhood-group.webp" alt="Childhood cycling trip with fellow riders" width="1920" height="1080" loading="lazy"></a></figure></div></article>'
+              assert s.count(old)==1;s=s.replace(old,new);p.write_text(s)
+          PY
+          python build.py
+          python - <<'PY'
+          from pathlib import Path
+          h=Path('docs/outside-research.html').read_text()
+          for x in ['Samulnori Club (Akyeon)','Theater Club (Momullim)','Student Council','media/samulnori-restored.webp','media/theater-restored.webp','media/samulnori-original.webp','media/theater-original.webp','media/fc-mse-team.webp','media/graduate-football-team.webp','media/cycling-childhood-portrait.webp','media/cycling-childhood-group.webp']:
+              assert x in h,x
+          assert h.index('id="music-sports"')<h.index('id="school-life"')
+          assert h.count('AI-assisted restoration ·')==2
+          PY
+          git add build.py docs/outside-research.html
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Show Samulnori, theater and childhood cycling photographs'
+          git push origin HEAD:main
