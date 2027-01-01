@@ -1,0 +1,41 @@
+name: Merge homepage About me into research vision
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/merge-home-about.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Integrate personal research journey with homepage introduction
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          p=Path('build.py'); s=p.read_text()
+          old='This conviction connects my research in photovoltaics (PV), artificial intelligence (AI), electrochemistry (EC), and solar fuels (SF).'
+          new='My research journey began with solar panels at <a class="texlink" href="https://ewoo-mh.goesn.kr/ewoo-mh/main.do" target="_blank" rel="noopener">Ewoo High School</a>, leading to doctoral research on high-efficiency photovoltaics (PV) and materials. Postdoctoral work in electrochemistry (EC) focuses on converting renewable electricity into chemical bonds, while artificial intelligence (AI) and robotics offer new tools to explore reaction environments and accelerate solar fuel (SF) development.'
+          bio='<section class="section separator brief-bio"><div class="wrap"><div><h2><a class="home-heading-link" href="cv.html#education">About me</a></h2><p>My interest in renewable energy began with solar panels at <a class="texlink" href="https://ewoo-mh.goesn.kr/ewoo-mh/main.do" target="_blank" rel="noopener">Ewoo High School</a>. My Ph.D. focused on improving solar cells and their materials. My postdoctoral work connects renewable electricity to chemical bonds through electrocatalysis, with a particular interest in reaction environments and experimental tools.</p></div></div></section>'
+          if new not in s:
+              assert s.count(old)==1 and s.count(bio)==1
+              s=s.replace(old,new).replace(bio+'\n','')
+              p.write_text(s)
+          PY
+          python build.py
+          python - <<'PY'
+          from pathlib import Path
+          s=Path('docs/index.html').read_text()
+          assert 'class="section separator brief-bio"' not in s
+          intro=s.split('<p class="vision-copy">',1)[1].split('</p>',1)[0]
+          assert 'Ewoo High School' in intro and 'high-efficiency photovoltaics' in intro and 'solar fuel (SF) development' in intro
+          assert 'class="pvai-sf"' in s and 'class="contact-email"' in s
+          PY
+          git add build.py docs/index.html
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Integrate research journey into homepage vision and remove duplicate About me'
+          git push origin HEAD:main
