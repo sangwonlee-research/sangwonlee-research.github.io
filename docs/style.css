@@ -376,3 +376,9 @@ h1,h2{font-weight:600;line-height:1.24}h3{font-weight:600}
 .home-outside-media img{display:block;width:100%;height:280px;object-fit:contain}
 .home-outside-media figcaption{font-size:.86rem;color:var(--muted);margin-top:6px}
 @media(max-width:600px){.home-outside-media{gap:12px}.home-outside-media img{height:180px}}
+
+/* Compact controls for the activity-sized website walkthrough. */
+#play-korean .player-controls{grid-template-columns:30px 32px minmax(20px,1fr) 32px 48px 31px;gap:4px;padding:6px 4px}
+#play-korean .player-controls .video-speed{min-width:0;padding:5px 2px;font-size:.8rem}
+#play-korean .player-controls .video-elapsed,#play-korean .player-controls .video-total{font-size:.75rem}
+#play-korean .player-controls .video-toggle,#play-korean .player-controls .video-fullscreen{min-width:29px;height:30px}
