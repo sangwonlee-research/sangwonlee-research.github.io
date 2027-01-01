@@ -2,8 +2,16 @@ const menu=document.querySelector('.menu'),nav=document.querySelector('.navlinks
 if(menu)menu.addEventListener('click',()=>{const open=nav.classList.toggle('open');menu.setAttribute('aria-expanded',String(open));});
 const filters=[...document.querySelectorAll('[data-filter]')],search=document.querySelector('#pub-search'),papers=[...document.querySelectorAll('[data-topic]')];
 let category='all';
-function render(){let q=(search?.value||'').toLowerCase().trim(),n=0;papers.forEach(p=>{let show=(category==='all'||p.dataset.topic.includes(category))&&p.innerText.toLowerCase().includes(q);p.hidden=!show;if(show)n++;});document.querySelectorAll('.publications-group').forEach(g=>{g.hidden=![...g.querySelectorAll('[data-topic]')].some(p=>!p.hidden)});const count=document.querySelector('#count');if(count)count.textContent=n+' publication'+(n===1?'':'s');}
-filters.forEach(b=>b.addEventListener('click',()=>{category=b.dataset.filter;filters.forEach(x=>{x.classList.toggle('on',x===b);x.setAttribute('aria-pressed',String(x===b));});render();}));search?.addEventListener('input',render);
+function render(){let q=(search?.value||'').toLowerCase().trim(),n=0;papers.forEach(p=>{let show=(category==='all'||p.dataset.topic.split(/\s+/).includes(category))&&p.innerText.toLowerCase().includes(q);p.hidden=!show;if(show)n++;});document.querySelectorAll('.publications-group').forEach(g=>{g.hidden=![...g.querySelectorAll('[data-topic]')].some(p=>!p.hidden)});const count=document.querySelector('#count');if(count)count.textContent=n+' publication'+(n===1?'':'s');}
+function selectCategory(value,updateURL=false){
+  category=filters.some(b=>b.dataset.filter===value)?value:'all';
+  filters.forEach(b=>{const selected=b.dataset.filter===category;b.classList.toggle('on',selected);b.setAttribute('aria-pressed',String(selected));});
+  if(updateURL){try{const u=new URL(location.href);if(category==='all')u.searchParams.delete('filter');else u.searchParams.set('filter',category);history.replaceState(null,'',u);}catch{}}
+  render();
+}
+filters.forEach(b=>b.addEventListener('click',()=>selectCategory(b.dataset.filter,true)));
+search?.addEventListener('input',render);
+if(filters.length)selectCategory(new URLSearchParams(location.search).get('filter')||'all');
 
 
 
