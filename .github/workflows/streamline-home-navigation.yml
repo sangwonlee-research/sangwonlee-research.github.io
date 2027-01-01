@@ -1,0 +1,66 @@
+name: Streamline homepage navigation and feature website demo
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/streamline-home-navigation.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  rebuild:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Make headings navigable and add the third personal media tile
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          p=Path('build.py')
+          s=p.read_text(encoding='utf-8')
+          start=s.index('page("Home",')
+          end=s.index('\ndef research_refs(',start)
+          home=s[start:end]
+          def replace(old,new):
+              global home
+              if new and new in home:return
+              assert home.count(old)==1,old
+              home=home.replace(old,new)
+          def heading(tag,title,href):
+              replace(f'<{tag}>{title}</{tag}>',f'<{tag}><a class="home-heading-link" href="{href}">{title}</a></{tag}>')
+          for title,href in [('Education &amp; research','cv.html'),('Research Highlights','research.html'),('Current research interests','research.html#research-overview'),('Selected publications','publications.html'),('About me','cv.html#education'),('Outreach &amp; Teaching','outreach.html'),('Outside Research','outside-research.html')]:
+              heading('h2',title,href)
+          for old in ['<a href="cv.html" class="texlink">Full CV</a>','<a class="texlink" href="research.html">Research details</a>','<a class="texlink" href="research.html">Explore research in detail</a>','<p style="margin-top:18px"><a href="publications.html" class="texlink">View all publications</a></p>','<p style="margin-top:18px"><a href="publications.html" class="texlink">Publication archive</a></p>','<p><a class="texlink" href="cv.html#education">My research journey</a></p>','<a class="texlink" href="outreach.html">Outreach timeline</a>','<p style="margin-top:13px"><a class="texlink" href="outside-research.html">Outside Research</a></p>']:
+              if old in home:replace(old,'')
+          projects=[('Physical AI &amp; robotics','research.html#physical-ai','<a href="research.html#physical-ai" class="texlink">All Physical AI demonstrations</a> · '),('Solar-to-chemicals &amp; Digital Twin','research.html#digital-twin','<a href="research.html#digital-twin" class="texlink">Digital twin project</a>'),('YOLO segmentation for electrochemistry','research.html#measurement','<a href="research.html#measurement" class="texlink">Computer vision research</a>'),('Exploring new control parameters in electrocatalysis','research.html#temperature','<a href="research.html#temperature" class="texlink">Explore the electrochemistry research</a>'),('Unassisted Li-mediated N₂ reduction','research.html#unassisted-li-n2r','<a href="research.html#unassisted-li-n2r" class="texlink">Explore solar-to-ammonia research</a>'),('Green and affordable energy','research.html#pv','<a href="publications.html" class="texlink">Photovoltaics publications</a>'),('Digital twins for chemical manufacturing','research.html#digital-twin','<a href="research.html#digital-twin" class="texlink">Explore digital twins</a>'),('Autonomous experimentation','research.html#physical-ai','<a href="research.html#physical-ai" class="texlink">Watch the demonstrations</a>'),('Exploring new control parameters in electrochemistry','research.html#temperature','<a href="research.html#temperature" class="texlink">Research overview</a>')]
+          for title,href,old in projects:
+              heading('h3',title,href)
+              if old in home:replace(old,'')
+          replace('<section class="section separator"><div class="wrap"><h2><a class="home-heading-link" href="outside-research.html">Outside Research</a>', '<section class="section separator" id="home-outside-research"><div class="wrap"><h2><a class="home-heading-link" href="outside-research.html">Outside Research</a>')
+          replace('<figcaption>Football</figcaption></figure></div>', '<figcaption>Football</figcaption></figure><figure><a href="outside-research.html#play-korean" aria-label="Play Korean With Me website development project"><video id="home-website-preview" autoplay muted loop playsinline preload="metadata" poster="media/robotics/play-korean-with-me.jpg" aria-label="Play Korean With Me website walkthrough"><source src="media/robotics/play-korean-with-me.webm" type="video/webm"><source src="media/robotics/play-korean-with-me.mp4" type="video/mp4"></video></a><figcaption>Website development · Play Korean With Me</figcaption></figure></div>')
+          s=s[:start]+home+s[end:]
+          if 'style.css?v=30' not in s:
+              assert s.count('style.css?v=29')==1
+              s=s.replace('style.css?v=29','style.css?v=30')
+          p.write_text(s,encoding='utf-8')
+          css=Path('docs/style.css')
+          c=css.read_text(encoding='utf-8')
+          patch='\n/* Link headings without altering the academic typography. */\n.home-heading-link,.home-heading-link:visited{font:inherit;color:inherit;text-decoration:none}\n.home-heading-link:hover,.home-heading-link:focus-visible{color:inherit;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px}\n.home-heading-link:focus-visible{outline:2px solid var(--accent);outline-offset:4px}\nh2>.home-heading-link::after{content:" →";font-size:.75em;font-weight:400;color:var(--muted)}\n/* Equal-height personal highlights across the available width. */\n.home-outside-media{grid-template-columns:repeat(3,minmax(0,1fr));max-width:none}\n.home-outside-media video{display:block;width:100%;height:280px;object-fit:contain;background:#f5f5f5}\n@media(max-width:760px){.home-outside-media{grid-template-columns:1fr;max-width:480px;gap:18px}.home-outside-media img,.home-outside-media video{height:220px}}\n'
+          if patch not in c:css.write_text(c+patch,encoding='utf-8')
+          PY
+          python build.py
+          python - <<'PY'
+          from pathlib import Path
+          s=Path('docs/index.html').read_text()
+          assert s.count('class="home-heading-link"')==16
+          assert 'id="home-website-preview" autoplay muted loop playsinline' in s
+          assert 'Website development · Play Korean With Me' in s
+          for redundant in ['>Full CV</a>','>View all publications</a>','>Publication archive</a>','>Outreach timeline</a>','>Research details</a>']:
+              assert redundant not in s, redundant
+          assert 'Laboratory digital twin</a>' in s
+          PY
+          git add build.py docs/style.css docs/*.html
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Streamline homepage links and feature website development video'
+          git push origin HEAD:main
