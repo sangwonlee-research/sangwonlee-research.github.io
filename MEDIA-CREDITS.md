@@ -123,3 +123,8 @@ DOI: https://doi.org/10.21218/CPR.2016.4.2.068
 - Asset: `docs/papers/59-10.21218-CPR.2016.4.2.068.pdf`
   - Publisher version of record — 
   - [CC BY-NC 3.0](https://creativecommons.org/licenses/by-nc/3.0/)
+
+## Research page photovoltaic figures
+- docs/media/mapping.jpg: Lee et al., Communications Chemistry (2020), Fig. 7, https://doi.org/10.1038/s42004-020-0283-4 — CC BY 4.0.
+- docs/media/pv-tandem-figure5.jpg: Lee et al., Communications Chemistry (2020), Fig. 5, https://doi.org/10.1038/s42004-020-0283-4 — CC BY 4.0; cropped from the article, figure unchanged.
+- docs/media/pv-scaling-figure9.jpg: Lee et al., Advanced Materials (2020), Fig. 9, https://doi.org/10.1002/adma.202002202 — author reuse; figure supplied by the author, underlying data sources cited in the article.
