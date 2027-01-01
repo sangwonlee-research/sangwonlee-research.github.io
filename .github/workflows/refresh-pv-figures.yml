@@ -1,0 +1,57 @@
+name: Refresh photovoltaic research figures
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/refresh-pv-figures.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Replace research figures and rebuild
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import hashlib
+          assert hashlib.sha256(Path('docs/media/pv-tandem-figure5.jpg').read_bytes()).hexdigest() == '2e5e0cf13ceb424efc52c151d6504a0ae1e7a6820bebfafc7ad48c56a3ac5e31'
+          assert hashlib.sha256(Path('docs/media/pv-scaling-figure9.jpg').read_bytes()).hexdigest() == '8cee794f7d841b3cf5c0ef729820bdba2737dcff4ac6ebdcfa22e37df47c7310'
+          p=Path('build.py')
+          s=p.read_text()
+          if 'media/pv-tandem-figure5.jpg' not in s:
+              orig=next(l for l in s.splitlines() if 'Spatially resolved visualization of perovskite films.' in l)
+              old=next(l for l in s.splitlines() if 'media/studio/texture.jpg' in l and 'research-project-image' in l)
+              tandem='<figure class="research-project-image"><a href="media/pv-tandem-figure5.jpg" target="_blank" rel="noopener"><img src="media/pv-tandem-figure5.jpg" alt="Conformal perovskite over randomly textured silicon, SEM and spatial photoluminescence characterization" width="1556" height="1176" loading="lazy"></a><figcaption>Conformal perovskite on a randomly textured silicon surface. Lee et al., <i>Communications Chemistry</i> (2020), Fig. 5. <a class="texlink" href="https://doi.org/10.1038/s42004-020-0283-4">Source</a> · <a class="texlink" href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Cropped from the published article; figure unchanged.</figcaption></figure>'
+              assert s.count(orig)==1 and s.count(old)==1
+              s=s.replace(orig,tandem).replace(old,orig)
+              old=next(l for l in s.splitlines() if 'media/studio/module-render.jpg' in l and 'research-project-image' in l)
+              scaling='<figure class="research-project-image"><a href="media/pv-scaling-figure9.jpg" target="_blank" rel="noopener"><img src="media/pv-scaling-figure9.jpg" alt="Comparison of solar cell efficiency, fill factor and current-voltage product as a function of device area" width="1367" height="1361" loading="lazy"></a><figcaption>Solar cell performance as a function of device area. Lee et al., <i>Advanced Materials</i> (2020), Fig. 9. <a class="texlink" href="https://doi.org/10.1002/adma.202002202">Source</a>. Reproduced by the author under <a class="texlink" href="https://authors.wiley.com/author-resources/Journal-Authors/licensing/licensing-info-faqs.html">Wiley’s author reuse policy</a>; underlying data sources are cited in the article.</figcaption></figure>'
+              assert s.count(old)==1
+              s=s.replace(old,scaling)
+              gallery=next(l for l in s.splitlines() if '<h3>Scientific visualization of photovoltaic devices</h3>' in l)
+              assert gallery.startswith('</div><div class="research-render-gallery">') and gallery.endswith('</div></div></div></section>')
+              s=s.replace(gallery,'</div></div></section>')
+              p.write_text(s)
+          c=Path('MEDIA-CREDITS.md'); t=c.read_text()
+          if 'docs/media/pv-tandem-figure5.jpg' not in t:
+              t+='\n## Research page photovoltaic figures\n- docs/media/mapping.jpg: Lee et al., Communications Chemistry (2020), Fig. 7, https://doi.org/10.1038/s42004-020-0283-4 — CC BY 4.0.\n- docs/media/pv-tandem-figure5.jpg: Lee et al., Communications Chemistry (2020), Fig. 5, https://doi.org/10.1038/s42004-020-0283-4 — CC BY 4.0; cropped from the article, figure unchanged.\n- docs/media/pv-scaling-figure9.jpg: Lee et al., Advanced Materials (2020), Fig. 9, https://doi.org/10.1002/adma.202002202 — author reuse; figure supplied by the author, underlying data sources cited in the article.\n'
+              c.write_text(t)
+          PY
+          python build.py
+          python - <<'PY'
+          from pathlib import Path
+          s=Path('docs/research.html').read_text()
+          assert s.index('Perovskite solar cell stability')<s.index('media/mapping.jpg')<s.index('High-efficiency perovskite–silicon tandem photovoltaics')<s.index('media/pv-tandem-figure5.jpg')<s.index('Scaling photovoltaic materials and devices')<s.index('media/pv-scaling-figure9.jpg')
+          assert 'Scientific visualization of photovoltaic devices' not in s
+          assert 'id="unassisted-li-n2r"' in s and 'site.js?v=23' in s
+          h=Path('docs/index.html').read_text()
+          assert h.index('id="yolo-segmentation"')<h.index('id="electrochemistry-highlight"')<h.index('id="unassisted-li-n2r-highlight"')
+          PY
+          git add build.py MEDIA-CREDITS.md docs/research.html
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Use published photovoltaic figures and remove render gallery'
+          git push origin HEAD:main
