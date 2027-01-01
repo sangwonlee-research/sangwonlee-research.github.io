@@ -338,3 +338,15 @@ h1,h2{font-weight:600;line-height:1.24}h3{font-weight:600}
 .paper-figure figcaption{font-size:.74rem;color:#687176;line-height:1.4;margin-top:5px}
 .paper-figure figcaption a{text-decoration:underline}
 @media(max-width:720px){.publication-list .paper.with-figure{grid-template-columns:46px minmax(0,1fr);gap:9px 12px}.paper-figure{grid-column:2;max-width:270px}.paper-figure img{max-height:190px}}
+
+/* Experimental and personal media pairs */
+#outreach-teaching .outreach-summary{margin:6px 0 22px}
+.ec-media-pair{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:24px;align-items:start}
+.ec-media-pair.ammonia-pair{grid-template-columns:minmax(0,1.65fr) minmax(0,1fr)}
+.ec-media-pair.ammonia-pair figure:last-child img{max-height:480px;object-fit:contain}
+.ec-media-pair .ec-highlight-figure{min-width:0}
+.personal-log .with-activity-photo{display:grid;grid-template-columns:minmax(0,1fr) minmax(150px,.8fr);align-items:start;gap:20px}
+.personal-activity-photo{margin:0;min-width:0}
+.personal-activity-photo img{display:block;width:100%;height:auto;max-height:300px;object-fit:contain}
+.personal-piano-video{display:block;width:100%;max-width:720px;margin-top:15px;aspect-ratio:16/9;object-fit:contain;background:#181818;border-radius:3px}
+@media(max-width:680px){.ec-media-pair,.ec-media-pair.ammonia-pair,.personal-log .with-activity-photo{grid-template-columns:1fr;gap:16px}.ec-media-pair.ammonia-pair figure:last-child img{max-height:420px}.personal-activity-photo img{max-height:none}}
