@@ -1,0 +1,54 @@
+name: Add ammonia paper schematic and align profile overview
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/ammonia-figure-profile-alignment.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  rebuild:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply the publication figure and grid alignment
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import json
+          p=Path('publications.json')
+          items=json.loads(p.read_text(encoding='utf-8'))
+          paper=next(x for x in items if x['id']==1)
+          assert 'Unassisted solar-to-NH₃ synthesis' in paper['title'] and 'Nature Energy · Accepted'==paper['citation']
+          assert Path('docs/media/unassisted-li-n2r.webp').is_file()
+          paper.update(figure_local='media/unassisted-li-n2r.webp',figure_label='Research schematic',figure_credit='Illustration by Sang-Won Lee; concept of unassisted light-driven lithium-mediated nitrogen reduction.')
+          p.write_text(json.dumps(items,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
+          p=Path('build.py')
+          s=p.read_text(encoding='utf-8')
+          def replace(old,new):
+              global s
+              if new in s:return
+              assert s.count(old)==1,old
+              s=s.replace(old,new)
+          replace('<div class="profile-main"><h1>Sang-Won Lee, Ph.D.</h1>','<div class="profile-main"><div class="profile-heading"><h1>Sang-Won Lee, Ph.D.</h1>')
+          replace('<h2 class="vision-title">Electrifying chemical manufacturing with renewable energy</h2>\n<p>To truly solve', '<h2 class="vision-title">Electrifying chemical manufacturing with renewable energy</h2></div>\n<p class="vision-copy">To truly solve')
+          replace('style.css?v=30','style.css?v=31')
+          p.write_text(s,encoding='utf-8')
+          css=Path('docs/style.css')
+          c=css.read_text(encoding='utf-8')
+          patch='\n/* Align the four research identity rows to the exact vertical span of the vision paragraph. */\n@media(min-width:601px){\n.profile-layout{grid-template-rows:auto auto auto;row-gap:0}\n.profile-left,.profile-main{display:contents}\n.profile-left>.profile-photo{grid-column:1;grid-row:1;margin:6px 0 10px;align-self:start}\n.profile-main>.profile-heading{grid-column:2;grid-row:1;align-self:stretch;display:flex;flex-direction:column;min-width:0}\n.profile-heading>.vision-title{margin-top:auto;margin-bottom:8px}\n.profile-left>.pvai-identity{grid-column:1;grid-row:2;align-self:stretch;display:flex;flex-direction:column;justify-content:space-between;gap:0;margin:0;padding:0;border-top:0}\n.profile-main>.vision-copy{grid-column:2;grid-row:2;align-self:stretch;margin:0;min-width:0}\n.profile-main>.contact-email{grid-column:2;grid-row:3;align-self:start}\n.profile-timeline{grid-column:3;grid-row:1/4}\n}\n@media(min-width:601px) and (max-width:860px){.profile-timeline{grid-column:1/-1;grid-row:4;margin-top:18px}}\n'
+          if patch not in c:css.write_text(c+patch,encoding='utf-8')
+          PY
+          python build.py
+          python - <<'PY'
+          from pathlib import Path
+          s=Path('docs/publications.html').read_text()
+          assert 'src="media/unassisted-li-n2r.webp"' in s and 'Illustration by Sang-Won Lee; concept of unassisted light-driven lithium-mediated nitrogen reduction.' in s
+          h=Path('docs/index.html').read_text(); assert '<div class="profile-heading"><h1>Sang-Won Lee, Ph.D.</h1>' in h and '<p class="vision-copy">To truly solve' in h
+          PY
+          git add publications.json build.py docs/style.css docs/*.html
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Add Li-N2R schematic to Nature Energy entry and align profile vision'
+          git push origin HEAD:main
