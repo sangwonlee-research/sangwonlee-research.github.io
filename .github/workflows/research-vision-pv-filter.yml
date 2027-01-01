@@ -1,0 +1,72 @@
+name: Elevate renewable synthetic fuels vision and enable PV publication links
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/research-vision-pv-filter.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  rebuild:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Refine research introduction and publication filtering
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          p=Path('build.py')
+          s=p.read_text(encoding='utf-8')
+          def replace(old,new):
+              global s
+              if new and new in s:return
+              assert s.count(old)==1,old
+              s=s.replace(old,new)
+          old='<div class="research-area-head closing"><span class="tag">SF · Solar fuel</span><h2>Bringing the research together</h2><p>My aim is to explore coupled reaction variables through AI and digital twins and validate promising conditions with autonomous robotics, supporting renewable synthetic fuels and the electrification of chemical manufacturing.</p><a class="texlink" href="cv.html">Read my research journey</a> · <a class="texlink" href="publications.html">All publications</a></div>'
+          if old in s:replace(old,'')
+          replace('My work connects photovoltaics, artificial intelligence and electrochemistry to renewable synthetic fuels.', 'Electrifying chemical manufacturing with renewable electricity.')
+          replace('<section class="section research-intro"><div class="wrap"><p>The common thread across my research is the electrification of chemical manufacturing. Photovoltaics supplied the starting point for generating renewable electricity; electrochemical conversion offered a way to store it as chemicals and fuels. AI, digital twins and robotics now help accelerate scientific understanding and experimental development.</p>', '<section class="section research-intro" id="research-vision"><div class="wrap"><div class="research-area-head"><span class="tag">Research vision</span><h2>Renewable synthetic fuels</h2><p>Solving the energy challenge requires energy that is green, affordable, reliable, and secure. Renewable synthetic fuels offer a path to fulfilling these requirements by storing renewable electricity in chemical bonds and enabling the electrification of chemical manufacturing.</p><p>Photovoltaics, electrochemistry, artificial intelligence, and robotics are interconnected parts of this research vision. Photovoltaics provides green and affordable electricity; electrochemistry converts it into useful chemicals and fuels; AI and digital twins explore coupled reaction variables, while autonomous robotics accelerates experimental validation.</p><p><a class="texlink" href="cv.html">Read my research journey</a> · <a class="texlink" href="publications.html">All publications</a></p></div>')
+          replace('This work later extended to scalable photovoltaic technologies and AI-assisted materials research.</p></div></article>', 'This work later extended to scalable photovoltaic technologies and AI-assisted materials research.</p><a href="publications.html?filter=pv" class="texlink">Photovoltaics publications</a></div></article>')
+          replace('<button data-filter="solar" aria-pressed="false">Solar energy</button>', '<button data-filter="pv" aria-pressed="false">Photovoltaics</button><button data-filter="solar" aria-pressed="false">Solar energy</button>')
+          replace('y=x["year"] or "—"; citation=escape(x["citation"]); topic=x["topic"]', 'y=x["year"] or "—"; citation=escape(x["citation"]); topic=x["topic"]\n    # PV materials and devices are distinct from solar-driven electrochemical conversion.\n    if "solar" in topic.split() and "electro" not in topic.split() and "pv" not in topic.split(): topic += " pv"')
+          replace('site.js?v=24','site.js?v=25')
+          p.write_text(s,encoding='utf-8')
+          js=Path('docs/site.js')
+          j=js.read_text(encoding='utf-8')
+          before="filters.forEach(b=>b.addEventListener('click',()=>{category=b.dataset.filter;filters.forEach(x=>{x.classList.toggle('on',x===b);x.setAttribute('aria-pressed',String(x===b));});render();}));search?.addEventListener('input',render);"
+          after="""function selectCategory(value,updateURL=false){
+            category=filters.some(b=>b.dataset.filter===value)?value:'all';
+            filters.forEach(b=>{const selected=b.dataset.filter===category;b.classList.toggle('on',selected);b.setAttribute('aria-pressed',String(selected));});
+            if(updateURL){try{const u=new URL(location.href);if(category==='all')u.searchParams.delete('filter');else u.searchParams.set('filter',category);history.replaceState(null,'',u);}catch{}}
+            render();
+          }
+          filters.forEach(b=>b.addEventListener('click',()=>selectCategory(b.dataset.filter,true)));
+          search?.addEventListener('input',render);
+          if(filters.length)selectCategory(new URLSearchParams(location.search).get('filter')||'all');"""
+          if after not in j:
+              assert j.count(before)==1
+              j=j.replace(before,after).replace('p.dataset.topic.includes(category)',r'p.dataset.topic.split(/\s+/).includes(category)')
+              js.write_text(j,encoding='utf-8')
+          PY
+          python build.py
+          node --check docs/site.js
+          python - <<'PY'
+          from pathlib import Path
+          import re
+          h=Path('docs/index.html').read_text()
+          r=Path('docs/research.html').read_text()
+          p=Path('docs/publications.html').read_text()
+          assert 'href="publications.html?filter=pv" class="texlink">Photovoltaics publications' in h
+          assert r.index('id="research-vision"')<r.index('id="research-overview"')<r.index('id="ai"')
+          assert 'Bringing the research together' not in r and 'SF · Solar fuel' not in r
+          assert 'data-filter="pv" aria-pressed="false">Photovoltaics' in p
+          topics=re.findall(r'data-topic="([^"]+)"',p)
+          pv=[t for t in topics if 'pv' in t.split()]
+          assert len(topics)==59 and len(pv)==29 and all('electro' not in t.split() for t in pv),len(pv)
+          PY
+          git add build.py docs/site.js docs/*.html
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Lead Research with renewable synthetic fuels and link PV-filtered papers'
+          git push origin HEAD:main
