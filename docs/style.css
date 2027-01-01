@@ -422,3 +422,10 @@ h2>.home-heading-link::after{content:" →";font-size:.75em;font-weight:400;colo
 }
 @media(min-width:601px) and (max-width:860px){.profile-timeline{grid-column:1/-1;grid-row:4;margin-top:18px}}
 @media(max-width:600px){.contact-email{gap:4px 10px;line-height:1.4}.contact-email>span{line-height:1.4;overflow-wrap:anywhere}.contact-email .social-icons{margin-top:4px}}
+
+/* Evenly distribute the profile identity rows. */
+@media(min-width:601px){
+.profile-left>.pvai-identity{display:flex;flex-direction:column;grid-column:1;grid-row:2/4;align-self:stretch;justify-content:space-between;gap:0;margin:0;padding:0;border:0}
+.profile-left .pvai-identity>.pvai-top{display:contents}
+.profile-left .pvai-identity>.pvai-sf{align-self:stretch}
+}
