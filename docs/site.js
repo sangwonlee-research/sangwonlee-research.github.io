@@ -134,3 +134,78 @@ document.querySelectorAll('button[data-pdf-parts]').forEach(button=>{
   finally{button.disabled=false;label.textContent='PDF Download';}
  });
 });
+
+
+// Optional analytics: basic consent mode, no advertising tracking.
+(() => {
+  'use strict';
+  const id = 'G-Z9TR1E3TDQ', key = 'sw-analytics-consent-v1';
+  let choice = null, loaded = false;
+  try { choice = localStorage.getItem(key); } catch {}
+  const consent = allowed => ({analytics_storage: allowed ? 'granted' : 'denied', ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied'});
+  function start() {
+    if (loaded || choice !== 'accepted') return;
+    loaded = true;
+    window.dataLayer = window.dataLayer || [];
+    window.gtag = function(){window.dataLayer.push(arguments);};
+    window['ga-disable-' + id] = false;
+    window.gtag('consent','default',consent(false));
+    window.gtag('consent','update',consent(true));
+    window.gtag('js',new Date());
+    let referrer = '';
+    try { const r = new URL(document.referrer); referrer = r.origin + r.pathname; } catch {}
+    window.gtag('config',id,{allow_google_signals:false,allow_ad_personalization_signals:false,page_location:location.origin+location.pathname,page_referrer:referrer});
+    const script=document.createElement('script');
+    script.async=true;
+    script.src='https://www.googletagmanager.com/gtag/js?id='+encodeURIComponent(id);
+    document.head.appendChild(script);
+  }
+  function stop() {
+    window['ga-disable-' + id]=true;
+    if(loaded && window.gtag) window.gtag('consent','update',consent(false));
+    for(const c of document.cookie.split(';')){
+      const n=c.trim().split('=')[0];
+      if(n==='_ga'||n.startsWith('_ga_')){
+        document.cookie=n+'=; Max-Age=0; Path=/; SameSite=Lax';
+        document.cookie=n+'=; Max-Age=0; Path=/; Domain='+location.hostname+'; SameSite=Lax';
+      }
+    }
+  }
+  function track(name,params){if(choice==='accepted'&&loaded&&window.gtag)window.gtag('event',name,params);}
+  // GA4 enhanced measurement counts ordinary PDF link clicks. Count the split-PDF button too.
+  document.addEventListener('click',e=>{
+    const b=e.target.closest('button[data-pdf-parts]');
+    if(b&&!b.disabled)track('file_download',{file_name:b.dataset.pdfFilename,file_extension:'pdf',link_text:'PDF Download'});
+    const pub=e.target.closest('a.publisher-action');
+    if(pub)track('publisher_click',{link_url:pub.href});
+    const c=e.target.closest('.video-toggle,.video-overlay-play,.video-fullscreen,video[data-autoplay]');
+    const label=c?.closest('.video-player')?.querySelector('video')?.getAttribute('aria-label');
+    if(label)track('video_interaction',{video_title:label,interaction_type:'playback_control'});
+  },true);
+  document.addEventListener('change',e=>{
+    if(!e.target.matches('.video-seek,.video-speed'))return;
+    const label=e.target.closest('.video-player')?.querySelector('video')?.getAttribute('aria-label');
+    if(label)track('video_interaction',{video_title:label,interaction_type:e.target.matches('.video-seek')?'seek':'speed_change'});
+  });
+  const style=document.createElement('style');
+  style.textContent='.analytics-notice{position:fixed;bottom:14px;right:14px;z-index:1000;max-width:430px;max-height:75vh;overflow:auto;background:white;color:#263036;border:1px solid #d7dadd;border-radius:5px;box-shadow:0 3px 18px rgba(0,0,0,.13);padding:14px 16px;font:14px/1.45 Arial,sans-serif}.analytics-notice[hidden]{display:none}.analytics-notice p{margin:0 0 10px}.analytics-notice details{margin:0 0 10px}.analytics-notice details p{margin-top:8px}.analytics-notice a{color:#932421;text-decoration:underline}.analytics-actions{display:flex;gap:8px;flex-wrap:wrap}.analytics-notice button{font:inherit;border:1px solid #9a9fa3;background:white;color:#273036;padding:8px 12px;border-radius:3px;cursor:pointer}.analytics-notice button:hover,.analytics-notice button:focus-visible{border-color:#942521;color:#942521}.analytics-prefs{background:transparent;border:none;color:inherit;font:inherit;text-decoration:underline;padding:0;cursor:pointer}@media(max-width:500px){.analytics-notice{right:10px;left:10px;bottom:10px;max-width:none}}';
+  document.head.appendChild(style);
+  const notice=document.createElement('aside');
+  notice.className='analytics-notice';
+  notice.setAttribute('aria-label','Optional website analytics');
+  notice.innerHTML='<p>This site uses optional Google Analytics to understand visits. Analytics is off unless you accept.</p><details><summary>Analytics privacy policy</summary><p>If enabled, Google Analytics cookies help measure visits, page views, approximate location, device type, referral source and interactions with PDFs, publisher links and research videos. Analytics is used only to improve this website, with advertising features and optional data sharing disabled. No names, email addresses or form contents are intentionally sent to Google Analytics. Your preference is stored on this device; you may change it at any time using Privacy &amp; analytics in the footer. Learn <a href="https://policies.google.com/technologies/partner-sites" target="_blank" rel="noopener noreferrer">how Google processes data</a> or <a href="mailto:pvaiecsf@gmail.com">contact Sang-Won Lee</a> about privacy.</p></details><div class="analytics-actions"><button type="button" data-choice="accepted">Accept analytics</button><button type="button" data-choice="declined">Decline</button></div>';
+  notice.hidden=choice==='accepted'||choice==='declined';
+  document.body.appendChild(notice);
+  const prefs=document.createElement('button');
+  prefs.className='analytics-prefs';prefs.type='button';prefs.textContent='Privacy & analytics';
+  prefs.addEventListener('click',()=>{notice.hidden=false;notice.querySelector('button').focus();});
+  document.querySelector('.footlinks')?.appendChild(prefs);
+  notice.addEventListener('click',e=>{
+    const b=e.target.closest('button[data-choice]');if(!b)return;
+    const previous=choice;choice=b.dataset.choice;
+    try{localStorage.setItem(key,choice);}catch{}
+    notice.hidden=true;
+    if(choice==='accepted')start();else{stop();if(previous==='accepted'&&loaded)location.reload();}
+  });
+  if(choice==='accepted')start();
+})();
