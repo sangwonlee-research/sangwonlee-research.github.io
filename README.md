@@ -4,7 +4,7 @@ Public site: https://sangwonlee-research.github.io/
 
 ## Updating the website
 
-GitHub Pages publishes the `main` branch from `/docs`. The site is static; no paid hosting or framework is required.
+GitHub Pages publishes the static output generated from the `main` branch by the **Publish research website** workflow. No paid hosting or framework is required.
 
 - Home, Research, CV, Outreach and Outside Research: edit the corresponding content in `build.py`.
 - Publication records, statuses, publisher URLs and figure/PDF credits: edit `publications.json`. Keep the existing record format.
@@ -12,7 +12,7 @@ GitHub Pages publishes the `main` branch from `/docs`. The site is static; no pa
 - Media: put only approved public-facing images, videos and licensed PDFs under `docs/media/` or `docs/papers/`.
 - Regenerate the HTML using `python build.py` from the repository root, then commit and push the changes. To preview locally, run `python -m http.server 8000 --directory docs`.
 
-For simple edits directly in GitHub's web editor, the generated pages in `docs/` can be updated, but make the corresponding edit in the Python generator too before the next regeneration. The Python generator and publication metadata are the maintainable source of truth.
+For edits directly in GitHub’s web editor, update `build.py` or `publications.json` rather than editing generated HTML. The publishing workflow regenerates the pages before deployment. Changes to CSS, JavaScript, and approved media under `docs/` are also published automatically.
 
 ## Media and publication rights
 
@@ -22,4 +22,10 @@ The research diagrams, original photographs, video demonstrations, artwork and t
 
 ## Deployment
 
-Settings → Pages → Deploy from a branch → main /docs. The included .nojekyll file enables plain static hosting. Search engine indexing is enabled; the site includes robots.txt and a sitemap.
+Settings → Pages → GitHub Actions. The workflow `.github/workflows/publish-site.yml` runs on `main` changes to the source or `docs/`, or can be run manually from the Actions tab. It builds the static site, uploads only `docs/`, and deploys to the `github-pages` environment. The build has read-only repository access; deployment is granted only Pages and OIDC permissions. Action versions are pinned to full commit SHAs. Search engine indexing is enabled; the site includes robots.txt and a sitemap.
+
+## Security and maintenance
+
+- Previous one-time editing workflows are disabled; do not re-enable them. Use the maintained source and the publishing workflow instead.
+- Never commit credentials, raw research files, private CVs, or other non-public material. Public Git history can retain removed information.
+- Main branch deletion and force-push protections, Secret Protection, push protection and Dependabot alerts are enabled. Review dependency update pull requests before merging.
