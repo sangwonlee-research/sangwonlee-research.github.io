@@ -1,0 +1,70 @@
+name: Correct ammonia citation and align research media
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/refresh-citation-alignment.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Correct accepted citation and media dimensions
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import json
+          p=Path('publications.json');records=json.loads(p.read_text())
+          e=next(x for x in records if x['id']==1)
+          assert e['citation']=='Nature Energy · Accepted' and 'forthcoming' in e['topic']
+          title='Unassisted solar-to-NH₃ synthesis via electrochemical lithium-mediated N₂ reduction using III–V semiconductor architectures'
+          authors='Sang-Won Lee, Myles A. Steiner, Yamile E. Cornejo-Carrillo, Mitchell J. Hansen, Allen Qiang, Je Min Yu, Judith Zander, Junjie Chen, Peter Benedek, Valerie Niemann, Isabela Rios Amador, Katherine Yan, Hussein O. Badr, Kyra M. K. Yap, Jennifer Urbine, Jeehye Kim, Lia Bu, Wrayzene Willoughby, Ji-Wook Jang, Hanyu Wang, Michelle Young, Sarah Collins, Shaniah L. Greene, Matthew Young, William A. Tarpeh, James L. Young, Mathieu Doucet, Todd G. Deutsch, Thomas F. Jaramillo, Adam C. Nielander'
+          assert len(authors.split(', '))==30
+          e.update(title=title,authors=authors)
+          p.write_text(json.dumps(records,ensure_ascii=False,indent=2)+'\n')
+          p=Path('build.py');s=p.read_text()
+          old='<p>Research on high-efficiency perovskite/silicon tandem solar cells and AI-assisted photovoltaics aimed to make renewable electricity both green and affordable.</p>'
+          new='<p>Photovoltaics were the starting point of my research toward green and affordable energy. Master’s research focused on the stability of perovskite solar cells, followed by doctoral work on high-efficiency perovskite/silicon tandem devices to make renewable electricity more affordable.</p><p>This work later extended to scalable photovoltaic technologies and AI-assisted materials research.</p>'
+          if old in s:
+              assert s.count(old)==1
+              s=s.replace(old,new)
+              s=s.replace('style.css?v=25','style.css?v=26')
+              p.write_text(s)
+          css=Path('docs/style.css');t=css.read_text()
+          if '/* Match image and copy heights */' not in t:
+              t+='''
+          /* Match image and copy heights */
+          @media(min-width:761px){
+            .ec-media-pair.ammonia-pair{grid-template-columns:minmax(0,1.80314233fr) minmax(0,.75fr);align-items:start}
+            .ec-media-pair.ammonia-pair figure:last-child img{max-height:none}
+            .overview-item.solar-overview{grid-template-columns:minmax(0,38%) minmax(0,1fr);gap:30px;align-items:stretch}
+            .overview-item.solar-overview .overview-copy{min-height:180px}
+            .overview-item.solar-overview .overview-visual{position:relative;align-self:stretch;aspect-ratio:auto;margin:0;background:#fff}
+            .overview-item.solar-overview .overview-visual img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:left center}
+          }
+          @media(max-width:760px){.overview-item.solar-overview{grid-template-columns:1fr;gap:16px}.overview-item.solar-overview .overview-visual{max-width:420px}}
+          '''
+              css.write_text(t)
+          PY
+          python build.py
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          a=next(p for p in json.loads(Path('publications.json').read_text()) if p['id']==1)
+          for name in ['index.html','research.html','publications.html']:
+              h=(Path('docs')/name).read_text()
+              assert a['title'] in h,name
+              assert 'style.css?v=26' in h
+              if name!='research.html':
+                  assert 'Myles A. Steiner' in h and 'Adam C. Nielander' in h and 'Nature Energy · Accepted' in h
+          assert 'media/book-club.webp' in Path('docs/outside-research.html').read_text()
+          assert 'Match image and copy heights' in Path('docs/style.css').read_text()
+          PY
+          git add publications.json build.py docs/style.css docs/*.html
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Correct Nature Energy author order and align experiment images'
+          git push origin HEAD:main
