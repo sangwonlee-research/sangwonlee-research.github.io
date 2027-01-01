@@ -1,0 +1,33 @@
+name: Update childhood cycling trip caption
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/update-cycling-caption.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  rebuild:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Update the cycling entry
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          p = Path('build.py')
+          s = p.read_text(encoding='utf-8')
+          old = 'Exploring new places on a bicycle has been part of my life since I was young.'
+          new = 'In sixth grade, I completed a 22-day cycling trip around South Korea.'
+          if new not in s:
+              assert s.count(old) == 1
+              p.write_text(s.replace(old,new), encoding='utf-8')
+          PY
+          python build.py
+          grep -q 'In sixth grade, I completed a 22-day cycling trip around South Korea.' docs/outside-research.html
+          git add build.py docs/outside-research.html
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Describe 22-day childhood cycling trip around South Korea'
+          git push origin HEAD:main
