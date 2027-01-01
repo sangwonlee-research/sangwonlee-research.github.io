@@ -1,0 +1,85 @@
+name: Refresh experimental and personal media
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/refresh-experimental-personal-media.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Update photos and piano recording
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import re, hashlib
+          assets={'temperature-setup.webp':'d1e731596590085fe3fc39c4b478ad7db85d87fa54c8d30059da279d548b1eac','li-n2r-setup.webp':'2921095c28ecb3ad7ac99dcc55c4680c45d6298064114fc01704d204979c5f93','logs-performance.webp':'34e72c17c02257644c693929794f143f5a84cdbf61d5bcdd57c431406838e80a','kuba-group.webp':'b08008d011c95eb395e07d76b8d2e6ab41dcbb3c18cc476228538680ef13deda','football.webp':'76cf8930f7e6f374a48c5a5636f36b19502b2a855ca8f5e156a470fef11417a7','piano-lesson.jpg':'30675e3dd3b2ffcbc3eed7962fe989bb1a24ef0570fb05648f8dc13e9e591865','piano-lesson.mp4':'2031c1bd9f66d63bb33641bac5c49d733b449d656e00c8028356cc2cc7ded086'}
+          assets['book-club.webp']='3cb3ff2b1f64eae8c89d0b2cf47144d4bd20ab3c05a569c0dc4e377cd76522d7'
+          for name,digest in assets.items(): assert hashlib.sha256((Path('docs/media')/name).read_bytes()).hexdigest()==digest,name
+          p=Path('build.py'); s=p.read_text()
+          if 'media/temperature-setup.webp' not in s:
+              pat=r'(<section class="section separator" id="outreach-teaching">.*?)(<figure class="outreach-photo">.*?</figure>)(<div class="outreach-summary">.*?</div></div>)(</div></section>)'
+              s,n=re.subn(pat,r'\1\3\2\4',s,count=1);assert n==1
+              s=s.replace('Interior study','Interior render').replace('Chair study','Chair render')
+              def photo(name,alt,caption,w,h):
+                  return f'<figure class="ec-highlight-figure"><a href="media/{name}" target="_blank" rel="noopener"><img src="media/{name}" alt="{alt}" width="{w}" height="{h}" loading="lazy"></a><figcaption>{caption}</figcaption></figure>'
+              temp=photo('temperature-setup.webp','Photograph of the experimental setup with independently controlled temperatures','Experimental temperature-control setup.',933,541)
+              li=photo('li-n2r-setup.webp','Light illuminating the electrochemical cell for lithium-mediated nitrogen reduction','Light-driven ammonia synthesis experiment.',1440,1920)
+              for marker,asset,klass in [('electrochemistry-temperature-schematic.png',temp,'temperature-pair'),('unassisted-li-n2r.webp',li,'ammonia-pair')]:
+                  pattern=r'<figure class="ec-highlight-figure"><a href="media/'+re.escape(marker)+r'".*?</figure>'
+                  s,n=re.subn(pattern,lambda m:'<div class="ec-media-pair '+klass+'">'+m.group(0)+asset+'</div>',s); assert n==2,(marker,n)
+              def personal_photo(name,alt,w,h):
+                  return f'<figure class="personal-activity-photo"><a href="media/{name}" target="_blank" rel="noopener"><img src="media/{name}" loading="lazy" alt="{alt}" width="{w}" height="{h}"></a></figure>'
+              def add_photo(title,fig):
+                  global s
+                  pattern=r'<article>(<span class="tag">[^<]+</span><h3>'+re.escape(title)+r'</h3><p>.*?</p>)</article>'
+                  s,n=re.subn(pattern,lambda m:'<article class="with-activity-photo"><div>'+m.group(1)+'</div>'+fig+'</article>',s,count=1);assert n==1,title
+              add_photo('The Book Club',personal_photo('book-club.webp','Book club reading and discussion group',1280,720))
+              add_photo('Graduate School Football Club',personal_photo('football.webp','Football match with fellow students',960,1280))
+              add_photo('Leaning On the Great Stream (LOGS)',personal_photo('logs-performance.webp','LOGS a cappella performance on stage',960,640))
+              logspos=s.index('<article class="with-activity-photo"><div><span class="tag">2013 · Korea University</span><h3>Leaning On')
+              kuba='<article class="with-activity-photo"><div><span class="tag">2014 · Korea University</span><h3>Korea University Buddy Assistance (KUBA)</h3><p>Supported international exchange students and built friendships through cultural exchange.</p></div>'+personal_photo('kuba-group.webp','KUBA group gathering with international exchange students',960,720)+'</article>\n'
+              s=s[:logspos]+kuba+s[logspos:]
+              old='<article><span class="tag">2021.06–2022.04</span><h3>Piano Lessons</h3><p>Learned the basics of playing piano.</p></article>'
+              new='<article><span class="tag">2021.06–2022.04</span><h3>Piano Lessons</h3><p>Learned the basics of playing piano.</p><video class="personal-piano-video" controls playsinline preload="metadata" poster="media/piano-lesson.jpg" aria-label="Piano lesson recording"><source src="media/piano-lesson.mp4" type="video/mp4">Your browser does not support video playback.</video><p class="light-credit">Claude Debussy · Clair de lune</p></article>'
+              assert s.count(old)==1;s=s.replace(old,new)
+              s=s.replace('style.css?v=22','style.css?v=24')
+              p.write_text(s)
+          css=Path('docs/style.css'); t=css.read_text()
+          if '/* Experimental and personal media pairs */' not in t:
+              t+='''
+          /* Experimental and personal media pairs */
+          #outreach-teaching .outreach-summary{margin:6px 0 22px}
+          .ec-media-pair{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:24px;align-items:start}
+          .ec-media-pair.ammonia-pair{grid-template-columns:minmax(0,1.65fr) minmax(0,1fr)}
+          .ec-media-pair.ammonia-pair figure:last-child img{max-height:480px;object-fit:contain}
+          .ec-media-pair .ec-highlight-figure{min-width:0}
+          .personal-log .with-activity-photo{display:grid;grid-template-columns:minmax(0,1fr) minmax(150px,.8fr);align-items:start;gap:20px}
+          .personal-activity-photo{margin:0;min-width:0}
+          .personal-activity-photo img{display:block;width:100%;height:auto;max-height:300px;object-fit:contain}
+          .personal-piano-video{display:block;width:100%;max-width:720px;margin-top:15px;aspect-ratio:16/9;object-fit:contain;background:#181818;border-radius:3px}
+          @media(max-width:680px){.ec-media-pair,.ec-media-pair.ammonia-pair,.personal-log .with-activity-photo{grid-template-columns:1fr;gap:16px}.ec-media-pair.ammonia-pair figure:last-child img{max-height:420px}.personal-activity-photo img{max-height:none}}
+          '''
+              css.write_text(t)
+          PY
+          python build.py
+          python - <<'PY'
+          from pathlib import Path
+          h=Path('docs/index.html').read_text(); r=Path('docs/research.html').read_text(); o=Path('docs/outside-research.html').read_text()
+          assert h.index('id="outreach-teaching"')<h.index('class="outreach-summary"')<h.index('class="outreach-photo"')
+          for text in [h,r]:
+              assert 'media/temperature-setup.webp' in text and 'media/li-n2r-setup.webp' in text and 'style.css?v=24' in text
+          assert 'media/pv-tandem-figure5.jpg' in r
+          for x in ['Interior render','Chair render','Korea University Buddy Assistance (KUBA)','media/book-club.webp','media/kuba-group.webp','media/logs-performance.webp','media/football.webp','media/piano-lesson.mp4','controls playsinline']:
+              assert x in o,x
+          assert 'Chair study' not in o and 'site.js?v=23' in h
+          PY
+          git add build.py docs/style.css docs/*.html
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Pair schematics with experiment photographs and enrich outside research'
+          git push origin HEAD:main
